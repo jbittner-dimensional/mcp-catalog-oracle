@@ -1,0 +1,88 @@
+name: Oracle Database
+entryKey: oracle-database
+serverUserType: singleUser
+shortDescription: Query and manage Oracle Database schemas, tables, and SQL from your assistant
+description: |
+  > [!CAUTION]
+  > **This server can WRITE to your database.** Alongside read-only querying it exposes DML, DDL and
+  > PL/SQL execution — `exec_dml_sql`, `exec_ddl_sql` and `exec_pro_sql` can insert, update, delete, drop
+  > and alter. Connect it with a database user scoped to exactly what you intend to allow. For analysis
+  > work, use a **read-only** account: the tools cannot do more than the account they authenticate as.
+
+  A Model Context Protocol (MCP) server that connects directly to an Oracle Database, so an assistant can
+  explore the schema and run SQL against it without anything being copied out to a separate store.
+
+  ## Features
+  - **Schema discovery**: list the tables visible to the connected user, and describe any table's columns
+  - **Read queries**: run `SELECT` statements and get the rows back
+  - **Data changes**: run DML (`INSERT` / `UPDATE` / `DELETE`) when the account permits it
+  - **Schema changes**: run DDL (`CREATE` / `ALTER` / `DROP`) when the account permits it
+  - **PL/SQL**: execute anonymous PL/SQL blocks and stored procedures
+
+  ## What you'll need to connect
+
+  ### Oracle connection string (Required)
+  A single connection string in Oracle's `easy connect` form:
+
+  ```
+  username/password@hostname:port/service_name
+  ```
+
+  For example: `scott/tiger@db.example.com:1521/ORCLPDB1`
+
+  The string contains a password, so it is stored as a **sensitive** value and is not displayed back
+  after it is saved.
+
+  ### Prerequisites
+  - A reachable Oracle Database (on-premises, Autonomous Database, or an OCI DB System)
+  - A database user with the privileges you want the assistant to have — and no more
+  - Network access from the server to the database listener port (default `1521`)
+
+  ### Choosing the account
+  Grant the minimum needed for the job:
+
+  | Intended use | Suggested grants |
+  |---|---|
+  | Reporting / analysis | `CREATE SESSION` + `SELECT` on the specific tables or views |
+  | Data maintenance | the above + `INSERT` / `UPDATE` / `DELETE` on named tables |
+  | Schema work | the above + `CREATE TABLE` and object privileges, in a dedicated schema |
+
+  A read-only account is the safest default: the write tools remain listed, but the database itself
+  rejects anything the account is not entitled to do.
+
+metadata:
+  categories: Databases,Data & Analytics
+icon: https://avatars.githubusercontent.com/u/4430336?v=4
+repoURL: https://github.com/hdcola/mcp-server-oracle
+env:
+  - key: ORACLE_CONNECTION_STRING
+    name: Oracle Connection String
+    required: true
+    sensitive: true
+    description: Oracle easy-connect string in the form username/password@hostname:port/service_name — for example scott/tiger@db.example.com:1521/ORCLPDB1
+toolPreview:
+  - name: list_tables
+    description: List the tables available to the connected Oracle user
+  - name: describe_table
+    description: Describe the columns, data types, and nullability of a table
+    params:
+      table_name: Name of the table to describe
+  - name: read_query
+    description: Run a read-only SQL query (SELECT) and return the resulting rows
+    params:
+      query: The SELECT statement to execute
+  - name: exec_dml_sql
+    description: Execute a DML statement (INSERT, UPDATE, DELETE) against the database
+    params:
+      execsql: The DML statement to execute
+  - name: exec_ddl_sql
+    description: Execute a DDL statement (CREATE, ALTER, DROP) against the database
+    params:
+      execsql: The DDL statement to execute
+  - name: exec_pro_sql
+    description: Execute an anonymous PL/SQL block or stored procedure
+    params:
+      execsql: The PL/SQL block to execute
+runtime: uvx
+uvxConfig:
+  package: mcp-server-oracle
