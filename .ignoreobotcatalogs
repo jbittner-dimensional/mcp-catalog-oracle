@@ -1,0 +1,8 @@
+# Paths obot must NOT treat as catalog entries.
+#
+# obot walks the whole repository and parses every *.json / *.yaml / *.yml it finds as a catalog entry.
+# Without this file the CI workflow at .github/workflows/validate.yml is read as an entry, has no
+# `runtime` field, and the whole sync fails with "runtime validation error for field runtime:
+# unsupported runtime".
+.github/*
+scripts/*

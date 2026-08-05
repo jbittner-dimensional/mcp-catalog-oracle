@@ -73,8 +73,34 @@ const scalar = (v) => {
   return s;
 };
 
-const files = fs.readdirSync(ROOT).filter((f) => f.endsWith(".yaml"));
-if (!files.length) { console.error("no *.yaml entries found at the repo root"); process.exit(1); }
+// Mirror obot's loader (pkg/controller/handlers/mcpcatalog/mcpcatalog.go): it walks the WHOLE repo,
+// skipping only .git, and parses every *.json / *.yaml / *.yml as a catalog entry unless the path matches
+// a pattern in .ignoreobotcatalogs. Checking only the root would miss exactly the failure this repo hit —
+// a CI workflow at .github/workflows/*.yml being read as an entry with no runtime, which aborts the sync.
+const CATALOG_EXT = /\.(json|ya?ml)$/i;
+const ignorePatterns = fs.existsSync(path.join(ROOT, ".ignoreobotcatalogs"))
+  ? fs.readFileSync(path.join(ROOT, ".ignoreobotcatalogs"), "utf8").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))
+  : [];
+// filepath.Match semantics: '*' does not cross '/', so ".github/*" matches ".github/workflows" (a dir,
+// pruned) but not a deeper file directly — pruning the directory is what removes its contents.
+const matches = (pattern, rel) => {
+  const rx = new RegExp("^" + pattern.split("*").map((s) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&")).join("[^/]*") + "$");
+  return rx.test(rel);
+};
+const ignored = (rel) => ignorePatterns.some((p) => matches(p, rel) || rel.split("/").some((_, i, a) => matches(p, a.slice(0, i + 1).join("/"))));
+
+const walk = (dir, acc = []) => {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const abs = path.join(dir, e.name);
+    const rel = path.relative(ROOT, abs).split(path.sep).join("/");
+    if (e.isDirectory()) { if (rel !== ".git" && !ignored(rel)) walk(abs, acc); continue; }
+    if (CATALOG_EXT.test(e.name) && !ignored(rel)) acc.push(rel);
+  }
+  return acc;
+};
+
+const files = walk(ROOT);
+if (!files.length) { console.error("no catalog entries found — obot would sync an empty catalog"); process.exit(1); }
 
 let errors = 0;
 const keys = new Map();
